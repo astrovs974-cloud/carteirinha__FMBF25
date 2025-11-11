@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Carteirinhas Inteligente — Seguro & Salvo</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+
+<style>
+:root{--primary:#0b5bd7;--muted:#6b7280;--bg:#f5f7fb}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:var(--bg);color:#111}
+#loginScreen{display:flex;align-items:center;justify-content:center;height:100vh}
+.login-box{background:#fff;padding:28px;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,0.08);width:92%;max-width:380px;text-align:center}
+.login-box h2{color:var(--primary);margin-bottom:14px}
+.login-box input{width:100%;padding:10px;margin-bottom:10px;border-radius:8px;border:1px solid #e6e9ee}
+.login-box button{width:100%;padding:10px;background:var(--primary);border:none;color:#fff;border-radius:8px;cursor:pointer}
+#errorMsg{color:#b91c1c;font-size:0.9rem;margin-bottom:8px}
+#appScreen{display:none;height:100vh;overflow:auto}
+header{background:var(--primary);color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;position:relative}
+.container{max-width:1200px;margin:18px auto;padding:16px}
+.controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.control{background:#fff;padding:10px;border-radius:8px;box-shadow:0 2px 8px rgba(12,24,40,0.06)}
+.small{font-size:0.85rem;color:var(--muted)}
+.btn{background:var(--primary);color:#fff;padding:8px 10px;border-radius:8px;border:0;cursor:pointer}
+.cards-grid{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:14px}
+.card{
+  width:8.6cm;
+  height:5.4cm;
+  position:relative;
+  border-radius:8px;
+  overflow:hidden;
+  box-shadow:0 6px 18px rgba(2,6,23,0.12);
+  background:linear-gradient(135deg,#f5f0e6,#e8dfd3);
+  display:flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 12px 6px;
+}
+.card .foto{
+  width:2.8cm;
+  height:3.2cm;
+  border-radius:6px;
+  object-fit:cover;
+  border:2px solid #fff;
+  margin-bottom: 8px;
+  background:#e5e7eb;
+  display: block;
+  margin-left: auto;
+  margin-right: auto;
+}
+.card .logo-bottom{
+  position:absolute;
+  top:8px;
+  left:8px;
+  width:30%;
+  max-height:30%;
+  object-fit:contain;
+  opacity:0.95;
+}
+.card .content{
+  text-align:center;
+  width:100%;
+}
+.card .content .nome{
+  font-weight:700;
+  font-size:13px;
+  color:#a00000;
+  margin-top:4px;
+}
+.card .content .nascimento{
+  font-size:12px;
+  color:#6b4e0a;
+  font-weight:700;
+  margin-top:3px;
+}
+.card .content .meta{
+  font-size:11px;
+  color:#770000;
+  margin-top:3px;
+  line-height:1.2;
+}
+.card .content .meta b{
+  color:#b22222;
+}
+.card .content .meta .usuario{
+  font-size:10px;
+  color:#444;
+  margin-top:2px;
+  font-style:italic;
+}
+.qr{
+  position:absolute;
+  bottom:6px;
+  right:6px;
+  width:1.8cm;
+  height:1.8cm;
+  background:#fff;
+  border-radius:4px;
+  padding:2px;
+}
+.select-photo-btn{
+  margin-top:4px;
+  background:#b22222;
+  color:#fff;
+  border:none;
+  padding:6px 10px;
+  border-radius:6px;
+  cursor:pointer;
+  font-size:12px;
+  transition:background 0.3s ease;
+}
+.select-photo-btn:hover{
+  background:#8b0000;
+}
+
+@media print {
+  .controls,
+  .select-photo-btn,
+  header button {
+    display:none;
+  }
+  .card{
+    break-inside:avoid-page;
+  }
+}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginScreen">
+  <div class="login-box">
+    <h2>Entrar no Sistema</h2>
+    <div id="errorMsg"></div>
+    <input id="loginUser" type="text" placeholder="Usuário">
+    <input id="loginPass" type="password" placeholder="Senha">
+    <button id="loginBtn">Entrar</button>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="appScreen">
+  <header>
+    <h1 id="tituloApp">Carteirinhas Inteligente — válido até 31/07/2026</h1>
+    <button id="logoutBtn">Sair</button>
+  </header>
+
+  <div class="container">
+    <div class="controls">
+      <div class="control">
+        <label class="small">Upload (CSV ou XLSX)</label><br>
+        <input id="fileInput" type="file" accept=".csv,.xlsx,.xls">
+      </div>
+      <div class="control">
+        <label class="small">Corporação</label><br>
+        <input id="corpName" class="input" placeholder="Ex: Banda Municipal"><br><br>
+        <label class="small">Logotipo</label><br>
+        <input id="corpLogoBottom" type="file" accept="image/*">
+      </div>
+      <div class="control">
+        <button id="generateBtn" class="btn">Gerar Carteirinhas</button>
+        <button id="saveDataBtn" class="btn" style="background:#2563eb; margin-left:8px;">Salvar Dados</button>
+        <button id="printBtn" class="btn" style="background:#10b981; margin-left:8px;">Imprimir / PDF</button>
+      </div>
+    </div>
+    <div id="cards" class="cards-grid"></div>
+  </div>
+</div>
+
+<script type="module">
+// ------------------ FIREBASE CONFIG ------------------
+const firebaseConfig = {
+  apiKey: "AIzaSyAKT-SiQ6-p7ROpothnipMncoov1ucKvts",
+  authDomain: "bandas-carterinha.firebaseapp.com",
+  projectId: "bandas-carterinha",
+  storageBucket: "bandas-carterinha.appspot.com",
+  messagingSenderId: "16468257327",
+  appId: "1:16468257327:web:1c2b10365be67162d4f4da",
+  measurementId: "G-8SVJH1TTDR"
+};
+
+// ------------------ IMPORTS FIREBASE (modular CDN) ------------------
+import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-app.js";
+import { getAnalytics } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-analytics.js";
+import {
+  getFirestore, enableIndexedDbPersistence
+} from "https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore.js";
+import {
+  getStorage, ref as sRef, uploadBytes, getDownloadURL
+} from "https://www.gstatic.com/firebasejs/9.22.2/firebase-storage.js";
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+try { getAnalytics(app); } catch(e){}
+const db = getFirestore(app);
+const storage = getStorage(app);
+
+enableIndexedDbPersistence(db).catch((err) => {
+  console.warn("IndexedDB persistence não ativada:", err && err.message);
+});
+
+// ------------------ DOM refs ------------------
+const loginScreen = document.getElementById("loginScreen");
+const appScreen = document.getElementById("appScreen");
+const loginBtn = document.getElementById("loginBtn");
+const logoutBtn = document.getElementById("logoutBtn");
+const errorMsg = document.getElementById("errorMsg");
+const loginUser = document.getElementById("loginUser");
+const loginPass = document.getElementById("loginPass");
+
+const fileInput = document.getElementById("fileInput");
+const corpLogoBottom = document.getElementById("corpLogoBottom");
+const generateBtn = document.getElementById("generateBtn");
+const saveDataBtn = document.getElementById("saveDataBtn");
+const printBtn = document.getElementById("printBtn");
+const corpName = document.getElementById("corpName");
+const cards = document.getElementById("cards");
+const tituloApp = document.getElementById("tituloApp");
+
+// ------------------ Estado ------------------
+let rows = [];
+let logo = null; // dataURL local ou URL
+let logoFile = null; // file escolhido para upload
+let currentPassword = null; // senha atual (2143..)
+
+// ------------------ utilitários ------------------
+function stripCpf(v){
+  const dig = String(v||"").replace(/\D/g,"");
+  return dig.length===11 ? dig.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4") : "";
+}
+function formatDateBR(d){
+  if(!(d instanceof Date) || isNaN(d)) return null;
+  const day = String(d.getDate()).padStart(2,"0");
+  const month = String(d.getMonth()+1).padStart(2,"0");
+  const year = d.getFullYear();
+  return `${day}/${month}/${year}`;
+}
+function tryParseDate(value){
+  if(!value) return null;
+  if(value instanceof Date) return value;
+  if(typeof value === "number"){
+    const date = new Date((value - 25569) * 86400 * 1000);
+    if(!isNaN(date)) return date;
+  }
+  if(typeof value === "string"){
+    const s = value.trim();
+    const ddmmyyyy = /^(\d{2})\/(\d{2})\/(\d{4})$/;
+    const yyyymmdd = /^(\d{4})-(\d{2})-(\d{2})$/;
+    let match;
+    if(match = s.match(ddmmyyyy)){
+      const [_, day, month, year] = match;
+      return new Date(`${year}-${month}-${day}`);
+    } else if(match = s.match(yyyymmdd)){
+      return new Date(s);
+    } else {
+      const d = new Date(s);
+      if(!isNaN(d)) return d;
+    }
+  }
+  return null;
+}
+function detectarCampos(row){
+  let nome="", cpf="", nascRaw=null, nascDate=null;
+  for(const k of Object.keys(row)){
+    const val = row[k];
+    const lowerKey = String(k).toLowerCase();
+    if(nascRaw===null && (lowerKey.includes("nasc")||lowerKey.includes("data")||lowerKey.includes("birth")||lowerKey.includes("dt"))){
+      nascRaw = val;
+      nascDate = tryParseDate(val);
+    }
+  }
+  if(nascRaw === null){
+    for(const val of Object.values(row)){
+      const s = String(val).trim();
+      if(nascRaw===null && (/\d{2}\/\d{2}\/\d{4}/.test(s) || /\d{4}-\d{2}-\d{2}/.test(s) || /^\d{8}$/.test(s))){
+        nascRaw = val;
+        nascDate = tryParseDate(val);
+      }
+    }
+  }
+  for(const val of Object.values(row)){
+    const s = String(val).trim();
+    if(!nome && /[a-zA-Z\u00C0-\u017F]/.test(s) && s.split(" ").length>=2) nome = s;
+  }
+  for(const val of Object.values(row)){
+    const s = String(val).trim();
+    const onlyDigits = s.replace(/\D/g,"");
+    if(!cpf && onlyDigits.length===11){
+      cpf = stripCpf(s);
+      break;
+    }
+  }
+  return {nome, cpf, nascRaw, nascDate};
+}
+
+// ------------------ file parsing ------------------
+fileInput.onchange = async e => {
+  const f = e.target.files[0];
+  if(!f) return;
+  try {
+    if(f.name.toLowerCase().endsWith(".csv")){
+      const text = await f.text();
+      const parsed = Papa.parse(text,{header:true,skipEmptyLines:true});
+      rows = parsed.data;
+    } else {
+      const buf = await f.arrayBuffer();
+      const wb = XLSX.read(buf, { type: "array" });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
+    }
+    alert("Arquivo carregado! Clique em 'Gerar Carteirinhas'.");
+  } catch(err){
+    console.error(err);
+    alert("Erro ao carregar arquivo.");
+  }
+};
+
+// ------------------ logo ------------------
+corpLogoBottom.onchange = e => {
+  const f = e.target.files[0]; if(!f) return;
+  logoFile = f;
+  const r = new FileReader();
+  r.onload = ev => { logo = ev.target.result; gerar(); };
+  r.readAsDataURL(f);
+};
+
+// ------------------ photo global input ------------------
+const inputFotoGlobal = document.createElement("input");
+inputFotoGlobal.type = "file";
+inputFotoGlobal.accept = "image/*";
+inputFotoGlobal.style.display = "none";
+document.body.appendChild(inputFotoGlobal);
+
+// ------------------ gerar carteirinhas ------------------
+function gerar(){
+  cards.innerHTML = "";
+  const corp = corpName.value.trim() || "";
+  rows.forEach((r,i) => {
+    const detected = detectarCampos(r);
+    const nome = r.nome || detected.nome || "-";
+    const cpfRaw = r.cpf || detected.cpf || "-";
+    const cpf = stripCpf(cpfRaw) || "-";
+    const nascRaw = r.nascRaw || detected.nascRaw || "-";
+    const nascDate = r.nascDate || detected.nascDate;
+    const nascimentoExibir = formatDateBR(nascDate) || nascRaw || "-";
+
+    if(!nome || nome === "-") return;
+
+    const codigo = (corp ? corp.substring(0,4).toUpperCase() : "UNKN") + "-" + String(i+1).padStart(4,"0");
+
+    const card = document.createElement("div");
+    card.className = "card";
+
+    if(logo){
+      const img = document.createElement("img");
+      img.src = logo;
+      img.className = "logo-bottom";
+      card.appendChild(img);
+    }
+
+    const foto = document.createElement("img");
+    foto.className = "foto";
+
+    // Foto padrão caso não tenha
+    const fotoPadrao = "https://cdn-icons-png.flaticon.com/512/149/149071.png"; // icon user padrão
+
+    if(r.photoURL){
+      foto.src = r.photoURL;
+    } else if(r.fotoBase64){
+      foto.src = r.fotoBase64;
+    } else {
+      foto.src = fotoPadrao;
+    }
+    card.appendChild(foto);
+
+    const btn = document.createElement("button");
+    btn.textContent = "Selecionar Foto";
+    btn.className = "select-photo-btn";
+    btn.addEventListener("click", () => {
+      inputFotoGlobal.dataset.index = String(i);
+      inputFotoGlobal.click();
+    });
+    card.appendChild(btn);
+
+    const d = document.createElement("div");
+    d.className = "content";
+
+    d.innerHTML = `<div class='nome'>${nome}</div>
+      <div class='nascimento'>Nascimento: ${nascimentoExibir}</div>
+      <div class='meta'>CPF: <b>${cpf}</b><br>${corp || "-"}<br><b>${codigo}</b><br><span class="usuario">Usuário: ${r._usuario || "-"}</span></div>`;
+
+    card.appendChild(d);
+
+    const qr = document.createElement("canvas");
+    qr.className = "qr";
+    new QRious({
+      element: qr,
+      value: `${nome}\nCPF: ${cpf}\nNascimento: ${nascimentoExibir}\n${corp}\n${codigo}`,
+      size: 90
+    });
+    card.appendChild(qr);
+
+    cards.appendChild(card);
+  });
+}
+
+// ------------------ photo change handler (upload para Firebase Storage) ------------------
+inputFotoGlobal.addEventListener("change", async ev => {
+  const idx = inputFotoGlobal.dataset.index;
+  const i = parseInt(idx);
+  const file = ev.target.files[0];
+  if(!file || isNaN(i)) return;
+
+  try {
+    // Referência para Storage (organizado por usuário + timestamp + nome do arquivo)
+    const storageRef = sRef(storage, `fotos/${currentPassword}/${Date.now()}_${file.name}`);
+
+    // Upload
+    await uploadBytes(storageRef, file);
+
+    // Obtém URL da imagem
+    const url = await getDownloadURL(storageRef);
+
+    // Salva URL na linha correta
+    rows[i].photoURL = url;
+
+    // Atualiza a exibição
+    gerar();
+  } catch(error){
+    alert("Erro no upload da foto: " + error.message);
+    console.error(error);
+  }
+
+  inputFotoGlobal.value = "";
+});
+
+// ------------------ salvar / carregar dados local ------------------
+function chaveStorage(){
+  return currentPassword ? ("carteirinhas_" + currentPassword) : "carteirinhas_default";
+}
+function salvarDadosLocais(){
+  try {
+    const toSave = {
+      rows,
+      corpName: corpName.value,
+      logo,
+    };
+    localStorage.setItem(chaveStorage(), JSON.stringify(toSave));
+    alert("Dados salvos localmente!");
+  } catch(e){
+    alert("Erro ao salvar localmente.");
+  }
+}
+function carregarDadosLocais(){
+  try {
+    const data = localStorage.getItem(chaveStorage());
+    if(!data) return false;
+    const obj = JSON.parse(data);
+    if(obj.corpName) corpName.value = obj.corpName;
+    if(obj.logo) logo = obj.logo;
+    if(Array.isArray(obj.rows)) rows = obj.rows;
+    return true;
+  } catch(e){
+    console.warn("Erro ao carregar local:", e);
+    return false;
+  }
+}
+
+// ------------------ login/senha fixas ------------------
+const usuarios = {
+  "2143": { usuario:"FMBF" },
+  "2144": { usuario:"User2" },
+  "2145": { usuario:"User3" },
+  // ... adicione mais senhas e usuários aqui conforme desejado
+};
+loginBtn.onclick = () => {
+  const user = loginUser.value.trim();
+  const pass = loginPass.value.trim();
+  if(!usuarios[pass]){
+    errorMsg.textContent = "Senha incorreta.";
+    return;
+  }
+  errorMsg.textContent = "";
+  currentPassword = pass;
+
+  // Ajusta usuário para as linhas
+  const usr = usuarios[pass].usuario || "Usuário";
+  rows.forEach(r => r._usuario = usr);
+
+  // Troca telas
+  loginScreen.style.display = "none";
+  appScreen.style.display = "block";
+
+  // Carrega dados locais
+  carregarDadosLocais();
+
+  gerar();
+};
+logoutBtn.onclick = () => {
+  currentPassword = null;
+  rows = [];
+  logo = null;
+  corpName.value = "";
+  cards.innerHTML = "";
+  loginUser.value = "";
+  loginPass.value = "";
+  loginScreen.style.display = "flex";
+  appScreen.style.display = "none";
+  errorMsg.textContent = "";
+};
+
+// ------------------ botões app ------------------
+generateBtn.onclick = () => {
+  gerar();
+};
+saveDataBtn.onclick = () => {
+  salvarDadosLocais();
+};
+printBtn.onclick = () => {
+  window.print();
+};
+
+</script>
+</body>
+</html>
